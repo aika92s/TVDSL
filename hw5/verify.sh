@@ -5,7 +5,6 @@ lab_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 spin=$(command -v "${SPIN:-spin}") || { echo 'Spin is required.' >&2; exit 1; }
 compiler=$(command -v "${CC:-cc}") || { echo 'A C compiler is required.' >&2; exit 1; }
 
-# Resolve relative executable paths before switching to the run directory.
 case "$spin" in /*) ;; *) spin="$(pwd)/$spin" ;; esac
 case "$compiler" in /*) ;; *) compiler="$(pwd)/$compiler" ;; esac
 
