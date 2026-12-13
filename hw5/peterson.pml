@@ -1,4 +1,4 @@
-// Two workers, with sequentially consistent shared memory.
+// Два процесса с последовательно согласованной общей памятью.
 mtype = { IDLE, DOORWAY, WAITING, CRITICAL };
 mtype phase[2] = IDLE;
 bool wants[2];
