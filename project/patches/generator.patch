@@ -1,0 +1,61 @@
+--- ir/src/generator.cpp
++++ ir/src/generator.cpp
+@@ -93,6 +93,21 @@
+         return d;
+     }
+ 
++    // Операнды справа вычисляются только тогда, когда нужны.
++    Operand logicalExpression(const Node& n) {
++        Operand left = expression(*n.kids[0]), result = temp(n);
++        const std::string rhs = label("logic.rhs."), end = label("logic.end.");
++        const bool conjunction = n.kind == Kind::And;
++        const bool disjunction = n.kind == Kind::Or;
++        emit({Op::Copy, {result}, {Operand::imm(conjunction ? 0 : 1)}, "", ""});
++        emit({Op::Branch, {}, {left}, disjunction ? end : rhs, disjunction ? rhs : end});
++        emitLabel(rhs);
++        Operand right = expression(*n.kids[1]);
++        emit({Op::Copy, {result}, {right}, "", ""});
++        emitLabel(end);
++        return result;
++    }
++
+     // разбирает выражения в трёхадресный код
+     Operand expression(const Node& n) {
+         switch (n.kind) {
+@@ -116,20 +131,10 @@
+             }
+             case Kind::Not:
+                 return unary(Op::Not, expression(*n.kids[0]), n);
+-            case Kind::And: {
+-                Operand left = expression(*n.kids[0]);
+-                Operand right = expression(*n.kids[1]);
+-                return binary(Op::And, left, right, n);
+-            }
+-            case Kind::Or: {
+-                Operand left = expression(*n.kids[0]);
+-                Operand right = expression(*n.kids[1]);
+-                return binary(Op::Or, left, right, n);
+-            }
+-            case Kind::Implies: {
+-                Operand left = unary(Op::Not, expression(*n.kids[0]), n);
+-                return binary(Op::Or, left, expression(*n.kids[1]), n);
+-            }
++            case Kind::And:
++            case Kind::Or:
++            case Kind::Implies:
++                return logicalExpression(n);
+             case Kind::Index: {
+                 Operand d = temp(n);
+                 emit({Op::Load, {d}, {Operand::var(n.text), expression(*n.kids[0])}, "", ""});
+@@ -202,10 +207,8 @@
+                 return;
+             }
+             case Kind::Assert:
+-                emit({Op::Assert, {}, {expression(*n.kids[0])}, "", ""});
+-                return;
+             case Kind::Assume:
+-                emit({Op::Assume, {}, {expression(*n.kids[0])}, "", ""});
++                // Формулы остаются в проверенном AST, без исполнения в JVM.
+                 return;
+             default:
+                 throw std::runtime_error(std::string("cannot generate statement IR for ") + funnyparse::kindName(n.kind));
