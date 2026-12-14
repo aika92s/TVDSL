@@ -1,0 +1,2 @@
+mov result x
+return result
