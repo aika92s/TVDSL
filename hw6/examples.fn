@@ -1,0 +1,57 @@
+max2(a: int, b: int)
+requires true
+returns r: int
+ensures r >= a and r >= b and (r == a or r == b)
+{
+  if (a >= b)
+    r = a;
+  else
+    r = b;
+}
+
+abs32(a: int)
+requires a != -2147483648
+returns r: int
+ensures r >= 0 and (r == a or r == -a)
+{
+  if (a < 0)
+    r = -a;
+  else
+    r = a;
+}
+
+sumDigits(n: int)
+requires n >= 0
+returns r: int
+ensures n >= 0 and r >= 0 and r <= 90
+uses x: int, q: int
+{
+  x = n;
+  r = 0;
+  while (x > 0)
+    invariant x >= 0 and r >= 0 and r <= 90
+  {
+    q = x / 10;
+    r = r + (x - 10 * q);
+    x = q;
+  }
+}
+
+gcdSub(a: int, b: int)
+requires a > 0 and b > 0
+returns r: int
+ensures a > 0 and b > 0 and r > 0 and r <= a and r <= b
+uses x: int, y: int
+{
+  x = a;
+  y = b;
+  while (x != y)
+    invariant x > 0 and y > 0
+  {
+    if (x > y)
+      x = x - y;
+    else
+      y = y - x;
+  }
+  r = x;
+}
