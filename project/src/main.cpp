@@ -31,6 +31,7 @@ struct Options {
     std::vector<std::string> arguments;
 };
 
+// Печатает варианты запуска и допустимые флаги компилятора.
 void usage(std::ostream& out) {
     out << "Usage: funnyc [options] file.funny [-- arguments for --run]\n"
         << "  --out DIR             output directory for .class\n"
@@ -44,13 +45,16 @@ void usage(std::ostream& out) {
         << "  --help                show this message\n";
 }
 
+// Проверяет латинскую букву в имени класса.
 bool letter(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
+// Проверяют допустимые символы в начале и в остальных позициях имени класса.
 bool classStart(char c) { return letter(c) || c == '_' || c == '$'; }
 bool classChar(char c) { return classStart(c) || (c >= '0' && c <= '9'); }
 
+// Разбирает параметры компилятора и аргументы вызываемой функции.
 Options options(int argc, char** argv) {
     Options opts;
     for (int i = 1; i < argc; ++i) {
@@ -92,6 +96,7 @@ Options options(int argc, char** argv) {
     return opts;
 }
 
+// Выполняет конвейер до выбранного представления или запуска на JVM.
 int compile(const Options& opts) {
     const auto source = project::readFile(opts.input);
     auto definitions = funnylex::loadTokenDefs(FUNNY_TOKENS);
@@ -109,7 +114,8 @@ int compile(const Options& opts) {
         for (const auto& error : errors)
             std::cerr << funnyparse::formatDiagnostic(source, error, opts.input.string());
     };
-    auto parsed = funnyparse::parseProjectProgram(source, lexer, opts.courseSyntax);
+    const auto syntax = opts.courseSyntax ? funnyparse::SyntaxMode::CourseExamples : funnyparse::SyntaxMode::Project;
+    auto parsed = funnyparse::parseProgram(source, lexer, syntax);
     if (!parsed.ok()) {
         show(parsed.errors);
         return 1;
@@ -120,7 +126,7 @@ int compile(const Options& opts) {
     }
 
     auto inference = project::inferLocals(*parsed.ast);
-    auto checked = funnysema::analyze(*parsed.ast);
+    auto checked = funnysema::analyze(*parsed.ast, funnysema::LocalTypes::IntAndArray);
     if (!inference.empty() || !checked.ok()) {
         inference.insert(inference.end(), checked.errors.begin(), checked.errors.end());
         std::stable_sort(inference.begin(), inference.end(), [](const auto& a, const auto& b) {
@@ -149,7 +155,7 @@ int compile(const Options& opts) {
         return 0;
     }
 
-    auto module = funnyir::generate(*parsed.ast, checked);
+    auto module = funnyir::generate(*parsed.ast, checked, funnyir::IRTarget::JVM);
     if (opts.optimize) module = funnyir::optimize(module);
     if (opts.emit == "ir") {
         std::cout << funnyir::dumpText(module);
@@ -178,6 +184,7 @@ int compile(const Options& opts) {
 
 } // namespace
 
+// Обрабатывает справку и сообщает об ошибках командной строки или инструментов.
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--help") {
         usage(std::cout);

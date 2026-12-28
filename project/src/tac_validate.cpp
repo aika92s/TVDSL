@@ -14,6 +14,7 @@ namespace {
 
 using Symbols = std::map<std::string, std::string>;
 
+// Проверяет имя регистра в текстовом блоке TAC.
 bool registerName(std::string_view word) {
     if (word.empty()) return false;
     auto first = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
@@ -23,6 +24,7 @@ bool registerName(std::string_view word) {
     return true;
 }
 
+// Кодирует константу, текущую версию регистра или общий вход обоих блоков.
 std::string value(const std::string& token, const Symbols& registers, Symbols& inputs) {
     std::int32_t number = 0;
     auto parsed = std::from_chars(token.data(), token.data() + token.size(), number);
@@ -38,6 +40,7 @@ struct Block {
     std::string result;
 };
 
+// Символически выполняет блок и записывает выражение его результата в SMT-LIB.
 Block translate(const std::string& file, std::string_view prefix, Symbols& inputs) {
     Block block;
     Symbols registers;
@@ -78,6 +81,7 @@ Block translate(const std::string& file, std::string_view prefix, Symbols& input
 
 } // namespace
 
+// Строит запрос на различие результатов и при необходимости запрашивает модель.
 int main(int argc, char** argv) {
     const bool model = argc == 4 && std::string_view(argv[1]) == "--model";
     if ((!model && argc != 3) || (argc > 1 && std::string_view(argv[1]) == "--help")) {

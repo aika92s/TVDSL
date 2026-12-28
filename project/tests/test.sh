@@ -8,11 +8,13 @@ source=tests/fixture.funny
 run=(java -Xverify:all -cp "build:runtime/funny-runtime.jar:$work" FunnyRunner Demo)
 count=0
 
+# Учитывает успешную проверку и печатает её имя.
 pass() {
     count=$((count + 1))
     printf 'PASS %s\n' "$1"
 }
 
+# Сравнивает результат команды с ожидаемым выводом.
 expect() {
     local expected=$1 name=$2 actual
     shift 2
@@ -24,6 +26,7 @@ expect() {
     pass "$name"
 }
 
+# Сверяет код завершения и текст ожидаемой ошибки.
 reject() {
     local expected=$1 name=$2 message=$3 result=0
     shift 3
@@ -84,6 +87,7 @@ unoptimized=$(sed -n '/^function rewrite(/,/^$/p' "$work/unoptimized")
 [[ $unoptimized == *'add x, 0'* && $unoptimized == *'mul '* ]]
 pass ir_cfg_rewrite
 
+# Проверяет диагностику с позицией и отсутствие class-файла при ошибке.
 bad() {
     local name=$1 message=$2 program=$3
     printf '%s\n' "$program" > "$work/$name.funny"

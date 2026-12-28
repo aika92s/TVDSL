@@ -97,6 +97,8 @@ const Node& startNode(const Node& n) {
 // и накапливает результат в res.
 class Checker {
 public:
+    explicit Checker(LocalTypes localTypes) : localTypes_(localTypes) {}
+
     SemaResult res;
 
     // Точка входа: два прохода по определениям модуля.
@@ -115,6 +117,7 @@ public:
     }
 
 private:
+    LocalTypes localTypes_;
     std::map<std::string, VarSym> vars_;                      // переменные текущего определения
     std::vector<std::pair<std::string, VarSym>> quants_;      // стек переменных кванторов
     Ctx ctx_ = Ctx::Body;                                     // где мы сейчас (влияет на visible)
@@ -181,8 +184,8 @@ private:
         for (const auto& v : list->kids) {
             Ty t = tyFromDecl(v->extra);
             set(*v, t, roleSymbol(role));
-            // Локальные переменные по описанию Funny могут быть только int.
-            if (role == Role::Local && t == Ty::IntArray)
+            // В лабораторной работе локальные переменные имеют тип int.
+            if (localTypes_ == LocalTypes::IntOnly && role == Role::Local && t == Ty::IntArray)
                 err(*v, "local variable '" + v->text + "' cannot have type int[] (local variables can only be int)");
             // Параметры, возвраты и локальные делят одно пространство имён функции.
             auto it = vars_.find(v->text);
@@ -557,8 +560,8 @@ private:
 }  // namespace
 
 // Публичная точка входа: проверить программу и вернуть аннотации и ошибки.
-SemaResult analyze(const Node& program) {
-    Checker c;
+SemaResult analyze(const Node& program, LocalTypes localTypes) {
+    Checker c(localTypes);
     c.run(program);
     return std::move(c.res);
 }

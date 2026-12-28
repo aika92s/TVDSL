@@ -82,7 +82,8 @@ bool startsExpr(const std::string& type) {
 // Парсер рекурсивного спуска: по функции на нетерминал, выбор ветки по одному текущему токену.
 class Parser {
 public:
-    Parser(std::vector<Tok> toks, std::vector<Diagnostic>& errs) : t_(std::move(toks)), errs_(errs) {}
+    Parser(std::vector<Tok> toks, std::vector<Diagnostic>& errs, SyntaxMode mode)
+        : t_(std::move(toks)), errs_(errs), mode_(mode) {}
 
     // program = { function | formula } ; пустая программа — ошибка.
     NodePtr program() {
@@ -108,6 +109,7 @@ private:
     std::vector<Tok> t_;
     size_t p_ = 0;
     std::vector<Diagnostic>& errs_;
+    SyntaxMode mode_;
     int depth_ = 0;
 
     //  работа с токенами
@@ -220,6 +222,7 @@ private:
         auto f = mk(Kind::Formula, name, name.lexeme);
         f->kids.push_back(std::move(params));
         f->kids.push_back(predicate());
+        if (mode_ == SyntaxMode::CourseExamples) accept("OP_SEMI");
         return f;
     }
 
@@ -252,14 +255,15 @@ private:
         auto list = mk(k, cur());
         if (allowEmpty && is("OP_RPAREN")) return list;
         do {
-            list->kids.push_back(varDef());
+            list->kids.push_back(varDef(k == Kind::Locals && mode_ != SyntaxMode::Lab));
         } while (accept("OP_COMMA"));
         return list;
     }
 
     // variableDef = identifier ":" ("int" | "int[]").
-    NodePtr varDef() {
+    NodePtr varDef(bool inferType = false) {
         Tok id = expect("IDENT", "as variable name");
+        if (inferType && !is("OP_COLON")) return mk(Kind::VarDef, id, id.lexeme);
         expect("OP_COLON", "after variable name");
         if (!is("KW_INT")) fail("expected type 'int' or 'int[]', found " + found(cur()));
         advance();
@@ -456,18 +460,21 @@ private:
     // condition — булево без кванторов и ссылок на формулы (для if/while).
     NodePtr condition() { return implies(false); }
     // predicate — условие плюс кванторы и ссылки на формулы (requires/ensures/invariant/formula/assert).
-    // Импликации в предикатах нет (в грамматике Funny она есть только у condition).
+    // Импликации в предикатах разрешены в режиме примеров курса.
     NodePtr predicate() {
         NodePtr p = implies(true);
-        if (is("OP_IMPLIES")) fail("implication is allowed only in conditions, not in predicates, found " + found(cur()));
+        if (is("OP_IMPLIES")) {
+            if (mode_ == SyntaxMode::Lab)
+                fail("implication is allowed only in conditions, not in predicates, found " + found(cur()));
+            fail("implication is allowed only in conditions");
+        }
         return p;
     }
 
-    // implies = or [ "->" implies ] — только в condition (pred == false); правоассоциативно, самый слабый приоритет.
-    // В режиме predicate — просто or.
+    // Импликация правоассоциативна и имеет самый низкий приоритет.
     NodePtr implies(bool pred) {
         NodePtr l = orExpr(pred);
-        if (!pred && is("OP_IMPLIES")) {
+        if ((!pred || mode_ == SyntaxMode::CourseExamples) && is("OP_IMPLIES")) {
             auto n = mk(Kind::Implies, advance());
             n->kids.push_back(std::move(l));
             n->kids.push_back(implies(pred));
@@ -601,7 +608,7 @@ std::vector<funnylex::Token> dropCommentTails(const std::string& src, const std:
 }
 
 // Лексер -> токены с позициями (ERR склеиваются в диагностики, "→" превращается в OP_IMPLIES) -> Parser.
-ParseResult parseProgram(const std::string& source, const funnylex::Lexer& lexer) {
+ParseResult parseProgram(const std::string& source, const funnylex::Lexer& lexer, SyntaxMode mode) {
     ParseResult res;
     auto ls = lineStarts(source);
     std::vector<Tok> toks;
@@ -643,7 +650,7 @@ ParseResult parseProgram(const std::string& source, const funnylex::Lexer& lexer
     }
     addTok("EOF", "", source.size());
 
-    Parser parser(std::move(toks), res.errors);
+    Parser parser(std::move(toks), res.errors, mode);
     res.ast = parser.program();
     std::stable_sort(res.errors.begin(), res.errors.end(), [](const Diagnostic& a, const Diagnostic& b) {
         return a.line != b.line ? a.line < b.line : a.col < b.col;

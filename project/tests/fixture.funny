@@ -1,13 +1,16 @@
+// Returns x, x + 1, and x + 2.
 pair(x: int) returns a: int, b: int, c: int {
     a = x;
     b = x + 1;
     c = x + 2;
 }
 
+// Calls pair once and unpacks its three results.
 bundle(x: int) returns a: int, b: int, c: int {
     a, b, c = pair(x);
 }
 
+// Sums the indices below n, doubling indices 0, 1, and 2.
 doubles(n: int) returns r: int uses i {
     i = 0;
     r = 0;
@@ -18,6 +21,7 @@ doubles(n: int) returns r: int uses i {
     }
 }
 
+// Updates a copy and returns the original array.
 snap(a: int[]) returns r: int[] uses x, y: int[] {
     x = a;
     y = x;
@@ -25,36 +29,43 @@ snap(a: int[]) returns r: int[] uses x, y: int[] {
     r = x;
 }
 
+// Extends an initially empty array and leaves two zero-filled positions.
 grow() returns r: int[] {
     a[0] = 42;
     a[3] = 17;
     r = a;
 }
 
+// Returns an inferred array before any assignment to it has executed.
 empty() returns r: int[] uses a {
     if (false) a = r;
     r = a;
 }
 
+// Combines local array lengths and indexed values from two arrays.
 arrays() returns r: int uses a: int[], b: int[] {
     a[2] = 6;
     b = grow();
     r = length(a) + length(b) + b[1] + a[2];
 }
 
+// Computes n! recursively for nonnegative n.
 fact(n: int) requires n >= 0 returns r: int ensures r > 0 {
     if (n <= 1) r = 1;
     else r = n * fact(n - 1);
 }
 
+// States that the array has at least one valid index.
 isAny(a: int[]) => exists (i: int | i >= 0 and i < length(a))
 
+// Returns the array length and exercises static checks of assert and assume.
 annotations(a: int[]) returns r: int {
     assert isAny(a);
     assume false;
     r = length(a);
 }
 
+// Uses three logical branches whose right operands would divide by zero.
 shortcircuit() returns r: int {
     r = 0;
     if (false and 1 / 0 == 0) r = 9;
@@ -62,11 +73,18 @@ shortcircuit() returns r: int {
     if (false -> (1 / 0 == 0)) r = r + 2;
 }
 
+// Divides two integers, including the division-by-zero test case.
 divide(x: int, y: int) returns r: int { r = x / y; }
+// Tries to read the first element of an empty array.
 readempty() returns r: int uses a: int[] { r = a[0]; }
+// Tries to write to a negative array index.
 badwrite() returns a: int[] { a[-1] = 42; }
 
+// Adds one to exercise signed 32-bit overflow.
 wrap(x: int) returns r: int { r = x + 1; }
+// Returns the lowest signed 32-bit integer.
 lowest() returns r: int { r = -2147483648; }
+// Exercises simplification of addition by zero and multiplication by one.
 rewrite(x: int) returns r: int { r = (x + 0) * 1; }
+// Checks that a name reserved by Java can still be exported by Funny.
 class(x: int) returns r: int { r = rewrite(x); }

@@ -11,6 +11,7 @@ using funnyparse::Node;
 using Types = std::map<std::string, std::string>;
 using Returns = std::map<std::string, std::vector<std::string>>;
 
+// Определяет тип выражения по известным типам переменных и сигнатурам функций.
 std::string valueType(const Node& expr, const Types& types, const Returns& returns) {
     switch (expr.kind) {
         case Kind::Number:
@@ -34,6 +35,7 @@ std::string valueType(const Node& expr, const Types& types, const Returns& retur
 
 class LocalInference {
 public:
+    // Собирает параметры, результаты и явные локальные объявления функции.
     LocalInference(Node& function, const Returns& returns) : function_(function), returns_(returns) {
         for (auto& part : function.kids) {
             if (part->kind == Kind::Locals) locals_ = part.get();
@@ -44,6 +46,7 @@ public:
         }
     }
 
+    // Уточняет типы до сходимости и записывает их в объявления AST.
     void run(std::vector<funnyparse::Diagnostic>& errors) {
         collect(*function_.kids.back());
         Types types;
@@ -83,6 +86,7 @@ private:
     std::map<std::string, Node*> slots_;
     std::vector<Candidate> candidates_;
 
+    // Добавляет неявное объявление и запоминает, откуда взять тип присваивания.
     void candidate(const Node& target, const Node* value, const std::string& type = "") {
         if (!slots_.count(target.text)) {
             if (!locals_) {
@@ -97,6 +101,7 @@ private:
         if (value || !type.empty()) candidates_.push_back({target.text, value, type});
     }
 
+    // Обходит тело функции и собирает источники типов для целей присваиваний.
     void collect(const Node& statement) {
         switch (statement.kind) {
             case Kind::Assign:
@@ -130,6 +135,7 @@ private:
 
 } // namespace
 
+// Собирает сигнатуры модуля и запускает вывод локальных типов в каждой функции.
 std::vector<funnyparse::Diagnostic> inferLocals(Node& program) {
     Returns returns;
     for (const auto& definition : program.kids) {

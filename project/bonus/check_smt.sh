@@ -5,6 +5,7 @@ solver=$(command -v "${Z3:-z3}") || { echo 'Set Z3 or install z3.' >&2; exit 1; 
 mkdir -p build
 work=$(mktemp -d build/smt.XXXXXXXX)
 echo "SMT results: $work"
+# Сверяет ответ Z3 и сохраняет модель, если найден контрпример.
 check() {
     local name=$1 before=$2 after=$3 expected=$4 actual
     build/tac-validate "bonus/tac/$before" "bonus/tac/$after" > "$work/$name.smt2"

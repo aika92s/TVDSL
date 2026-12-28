@@ -12,6 +12,7 @@ trap 'rm -rf -- "$work"' EXIT
 compiler=build/funnyc
 count=0
 
+# Компилирует и запускает пример курса, затем сверяет результат.
 case_valid() {
     local path=$1 expected=$2 function=$3 actual
     shift 3
@@ -24,6 +25,7 @@ case_valid() {
     count=$((count+1))
 }
 
+# Проверяет, что компилятор отклоняет пример с ожидаемой диагностикой.
 case_invalid() {
     local path=$1 message=${2:-error:} result=0
     "$compiler" --course-compat --emit check "$root/$path" > "$work/stdout" 2> "$work/stderr" || result=$?

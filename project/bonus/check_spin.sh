@@ -7,6 +7,7 @@ mkdir -p build
 work=$(mktemp -d build/spin.XXXXXXXX)
 echo "Spin results: $work"
 
+# Проверяет LTL-свойства в выбранном режиме модели и сохраняет трассу нарушения.
 check() (
     local mode=$1 errors=$2
     shift 2

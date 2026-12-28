@@ -6,6 +6,7 @@ import java.util.Arrays;
 public final class FunnyRunner {
     private FunnyRunner() {}
 
+    // Преобразует аргумент командной строки в int или ImmutableIntArray.
     private static Object argument(Class<?> type, String text) {
         if (type == int.class) return Integer.valueOf(text);
         if (type != ImmutableIntArray.class || !text.startsWith("[") || !text.endsWith("]"))
@@ -19,6 +20,7 @@ public final class FunnyRunner {
         return ImmutableIntArray.of(data);
     }
 
+    // Превращает скалярный результат, массив или кортеж в текст для вывода.
     private static String display(Object result) {
         if (result instanceof int[]) return Arrays.toString((int[]) result);
         if (result instanceof ImmutableIntArray) {
@@ -30,6 +32,7 @@ public final class FunnyRunner {
         return result.toString();
     }
 
+    // Находит статический метод по имени и числу аргументов и вызывает его.
     public static void main(String[] args) {
         try {
             Class<?> module = Class.forName(args[0]);

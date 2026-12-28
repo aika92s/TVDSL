@@ -10,7 +10,8 @@ using funnyparse::Node;
 
 class Generator {
 public:
-    explicit Generator(const funnysema::SemaResult& annotations) : annotations_(annotations) {}
+    Generator(const funnysema::SemaResult& annotations, IRTarget target)
+        : annotations_(annotations), target_(target) {}
 
     ModuleIR run(const Node& program) {
         ModuleIR module;
@@ -22,6 +23,7 @@ public:
 
 private:
     const funnysema::SemaResult& annotations_;
+    IRTarget target_;
     FunctionIR* fn_ = nullptr;
     int nextTemp_ = 0;
     int nextLabel_ = 0;
@@ -93,6 +95,32 @@ private:
         return d;
     }
 
+    Operand logicalExpression(const Node& n) {
+        Operand left = expression(*n.kids[0]);
+        if (target_ == IRTarget::Interpreter) {
+            if (n.kind == Kind::Implies) left = unary(Op::Not, left, n);
+            Operand right = expression(*n.kids[1]);
+            const Op op = n.kind == Kind::And ? Op::And : Op::Or;
+            return binary(op, left, right, n);
+        }
+
+        // Начальное значение используется, если левый операнд уже определил результат.
+        Operand result = temp(n);
+        const std::string rhs = label("logic.rhs.");
+        const std::string end = label("logic.end.");
+        emit({Op::Copy, {result}, {Operand::imm(n.kind != Kind::And)}, "", ""});
+        if (n.kind == Kind::Or) {
+            emit({Op::Branch, {}, {left}, end, rhs});
+        } else {
+            emit({Op::Branch, {}, {left}, rhs, end});
+        }
+        emitLabel(rhs);
+        Operand right = expression(*n.kids[1]);
+        emit({Op::Copy, {result}, {right}, "", ""});
+        emitLabel(end);
+        return result;
+    }
+
     // разбирает выражения в трёхадресный код
     Operand expression(const Node& n) {
         switch (n.kind) {
@@ -116,20 +144,10 @@ private:
             }
             case Kind::Not:
                 return unary(Op::Not, expression(*n.kids[0]), n);
-            case Kind::And: {
-                Operand left = expression(*n.kids[0]);
-                Operand right = expression(*n.kids[1]);
-                return binary(Op::And, left, right, n);
-            }
-            case Kind::Or: {
-                Operand left = expression(*n.kids[0]);
-                Operand right = expression(*n.kids[1]);
-                return binary(Op::Or, left, right, n);
-            }
-            case Kind::Implies: {
-                Operand left = unary(Op::Not, expression(*n.kids[0]), n);
-                return binary(Op::Or, left, expression(*n.kids[1]), n);
-            }
+            case Kind::And:
+            case Kind::Or:
+            case Kind::Implies:
+                return logicalExpression(n);
             case Kind::Index: {
                 Operand d = temp(n);
                 emit({Op::Load, {d}, {Operand::var(n.text), expression(*n.kids[0])}, "", ""});
@@ -202,10 +220,12 @@ private:
                 return;
             }
             case Kind::Assert:
-                emit({Op::Assert, {}, {expression(*n.kids[0])}, "", ""});
-                return;
             case Kind::Assume:
-                emit({Op::Assume, {}, {expression(*n.kids[0])}, "", ""});
+                // В JVM-режиме аннотации уже проверены в AST.
+                if (target_ == IRTarget::Interpreter) {
+                    const Op op = n.kind == Kind::Assert ? Op::Assert : Op::Assume;
+                    emit({op, {}, {expression(*n.kids[0])}, "", ""});
+                }
                 return;
             default:
                 throw std::runtime_error(std::string("cannot generate statement IR for ") + funnyparse::kindName(n.kind));
@@ -215,9 +235,10 @@ private:
 
 }  // namespace
 
-ModuleIR generate(const funnyparse::Node& program, const funnysema::SemaResult& annotations) {
+ModuleIR generate(const funnyparse::Node& program, const funnysema::SemaResult& annotations,
+                  IRTarget target) {
     if (!annotations.ok()) throw std::invalid_argument("IR generation requires a semantically valid annotated AST");
-    return Generator(annotations).run(program);
+    return Generator(annotations, target).run(program);
 }
 
 }  // namespace funnyir

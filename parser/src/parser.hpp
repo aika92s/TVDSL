@@ -19,9 +19,12 @@ struct ParseResult {
     bool ok() const { return errors.empty(); }
 };
 
+enum class SyntaxMode { Lab, Project, CourseExamples };
+
 // Разбирает программу Funny: лексер из HW1 -> токены с позициями -> рекурсивный спуск (LL(1)).
 // Ошибки собираются в режиме паники; функция всегда завершается.
-ParseResult parseProgram(const std::string& source, const funnylex::Lexer& lexer);
+ParseResult parseProgram(const std::string& source, const funnylex::Lexer& lexer,
+                         SyntaxMode mode = SyntaxMode::Lab);
 
 // "файл:строка:столбец: error: сообщение" + строка исходника и каретка под ошибкой.
 std::string formatDiagnostic(const std::string& source, const Diagnostic& d, const std::string& file);

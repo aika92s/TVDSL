@@ -52,7 +52,8 @@ std::string typeString(const NodeInfo& i);
 
 // Проверка имён и типов программы (корень — узел Program, полученный без синтаксических ошибок).
 // Не останавливается на первой ошибке.
-SemaResult analyze(const funnyparse::Node& program);
+enum class LocalTypes { IntOnly, IntAndArray };
+SemaResult analyze(const funnyparse::Node& program, LocalTypes localTypes = LocalTypes::IntOnly);
 
 // Аннотированный AST: дерево с отступами / JSON / S-expression (форматы — в docs/annotated_ast.md).
 std::string dumpAnnotatedTree(const funnyparse::Node& n, const SemaResult& r);

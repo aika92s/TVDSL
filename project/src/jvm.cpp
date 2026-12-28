@@ -20,17 +20,20 @@ using funnyir::Operand;
 
 constexpr std::string_view sourceClass = "$FunnyModule";
 
+// Сопоставляет тип значения Funny с типом в служебном Java-коде.
 std::string javaType(const std::string& type) {
     return type == "int[]" ? "ImmutableIntArray" : "int";
 }
 
 class JavaEmitter {
 public:
+    // Назначает функциям служебные имена для компиляции через javac.
     explicit JavaEmitter(const ModuleIR& module) : module_(module) {
         for (std::size_t i = 0; i < module.functions.size(); ++i)
             methods_.emplace(module.functions[i].name, "$f" + std::to_string(i));
     }
 
+    // Формирует Java-класс со статическим методом для каждой функции.
     std::string source() {
         out_ << "public final class " << sourceClass << " {\n"
              << "  private " << sourceClass << "() {}\n";
@@ -39,6 +42,7 @@ public:
         return out_.str();
     }
 
+    // Сопоставляет служебные имена с именами, которые получит JVM-класс.
     std::map<std::string, std::string> exportedNames(const std::string& className) const {
         std::map<std::string, std::string> names{{std::string(sourceClass), className}};
         for (const auto& [exported, internal] : methods_) names.emplace(internal, exported);
@@ -51,10 +55,12 @@ private:
     std::map<std::string, std::string> methods_;
     std::map<std::string, std::string> symbols_;
 
+    // Возвращает литерал или Java-имя регистра TAC.
     std::string value(const Operand& operand) const {
         return operand.isImmediate() ? std::to_string(operand.value) : symbols_.at(operand.name);
     }
 
+    // Записывает список операндов для вызова или инициализатора массива.
     std::string args(const std::vector<Operand>& operands) const {
         std::string result;
         for (const auto& operand : operands) {
@@ -64,6 +70,7 @@ private:
         return result;
     }
 
+    // Инициализирует локальные переменные и превращает блоки CFG в ветви switch.
     void method(const FunctionIR& function) {
         symbols_.clear();
         for (const auto& [name, type] : function.types)
@@ -100,6 +107,7 @@ private:
         out_ << "        default: throw new IllegalStateException();\n      }\n    }\n  }\n";
     }
 
+    // Переводит одну инструкцию TAC в Java-код внутри базового блока.
     void instruction(const Instruction& in, const funnyir::CFG& cfg) {
         static const std::map<Op, std::string_view> simple{
             {Op::Add, "+"}, {Op::Sub, "-"}, {Op::Mul, "*"}, {Op::Div, "/"},
@@ -160,6 +168,7 @@ private:
         }
     }
 
+    // Генерирует вызов и при необходимости распаковывает кортеж результатов.
     void call(const Instruction& in) {
         if (in.name == "length") {
             out_ << "          " << value(in.dst.at(0)) << " = " << value(in.args.at(0))
@@ -178,6 +187,7 @@ private:
     }
 };
 
+// Читает двухбайтовое поле class-файла со старшим байтом первым.
 unsigned read16(const std::string& bytes, std::size_t offset) {
     return (static_cast<unsigned char>(bytes.at(offset)) << 8) |
         static_cast<unsigned char>(bytes.at(offset + 1));
@@ -223,6 +233,7 @@ std::string renameExports(const std::string& bytes, const std::map<std::string, 
 
 } // namespace
 
+// Запускает javac во временном каталоге и сохраняет класс с именами из Funny.
 void compileJvm(const ModuleIR& module, const std::string& className,
                 const std::filesystem::path& output, const std::filesystem::path& runtime) {
     JavaEmitter emitter(module);
